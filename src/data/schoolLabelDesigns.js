@@ -24,16 +24,16 @@ const friendly = "'Baloo Bhaijaan 2', 'Tajawal', sans-serif";
 const neat = "'Cairo', 'Tajawal', sans-serif";
 
 export const SCHOOL_LABEL_DESIGNS = [
-  makeDesign('animal-bunny', 'animals', 'أرنب بنفسجي', 'Purple bunny', 'animal-bunny', 'free', { fontFamily: friendly, color: '#57376D', weight: 800 }, { left: '23%', top: '22%', width: '71%', height: '56%' }, [640, 189]),
-  makeDesign('animal-bear', 'animals', 'دب بني', 'Brown bear', 'animal-bear', 'free', { fontFamily: friendly, color: '#633E2F', weight: 800 }, { left: '23%', top: '22%', width: '71%', height: '56%' }, [640, 189]),
-  makeDesign('animal-panda', 'animals', 'باندا', 'Panda', 'animal-panda', 'free', { fontFamily: friendly, color: '#29272C', weight: 800 }, { left: '23%', top: '22%', width: '71%', height: '56%' }, [640, 193]),
-  makeDesign('animal-strawberry-bear', 'animals', 'دب الفراولة', 'Strawberry bear', 'animal-strawberry-bear', 'free', { fontFamily: friendly, color: '#7B4432', weight: 800 }, { left: '23%', top: '22%', width: '71%', height: '56%' }, [640, 193]),
-  makeDesign('animal-peach', 'animals', 'خوخة لطيفة', 'Cute peach', 'animal-peach', 'free', { fontFamily: friendly, color: '#77482C', weight: 800 }, { left: '23%', top: '22%', width: '71%', height: '56%' }, [640, 193]),
+  makeDesign('animal-bunny', 'animals', 'أرنب بنفسجي', 'Purple bunny', 'animal-bunny', 'free', { fontFamily: friendly, color: '#57376D', weight: 800 }, { left: '23%', top: '22%', width: '71%', height: '56%' }, [640, 189], { singleLine: true }),
+  makeDesign('animal-bear', 'animals', 'دب بني', 'Brown bear', 'animal-bear', 'free', { fontFamily: friendly, color: '#633E2F', weight: 800 }, { left: '23%', top: '22%', width: '71%', height: '56%' }, [640, 189], { singleLine: true }),
+  makeDesign('animal-panda', 'animals', 'باندا', 'Panda', 'animal-panda', 'free', { fontFamily: friendly, color: '#29272C', weight: 800 }, { left: '23%', top: '22%', width: '71%', height: '56%' }, [640, 193], { singleLine: true }),
+  makeDesign('animal-strawberry-bear', 'animals', 'دب الفراولة', 'Strawberry bear', 'animal-strawberry-bear', 'free', { fontFamily: friendly, color: '#7B4432', weight: 800 }, { left: '23%', top: '22%', width: '71%', height: '56%' }, [640, 193], { singleLine: true }),
+  makeDesign('animal-peach', 'animals', 'خوخة لطيفة', 'Cute peach', 'animal-peach', 'free', { fontFamily: friendly, color: '#77482C', weight: 800 }, { left: '23%', top: '22%', width: '71%', height: '56%' }, [640, 193], { singleLine: true }),
 
-  makeDesign('bee-01', 'bees', 'نحلة وزهرة ١', 'Bee & flower 1', 'bee-01', 'free', { fontFamily: neat, color: '#35513C', weight: 700 }, { left: '16%', top: '30%', width: '68%', height: '42%' }, [685, 229]),
-  makeDesign('bee-02', 'bees', 'نحلة وزهرة ٢', 'Bee & flower 2', 'bee-02', 'free', { fontFamily: neat, color: '#35513C', weight: 700 }, { left: '16%', top: '30%', width: '68%', height: '42%' }, [685, 229]),
-  makeDesign('bee-03', 'bees', 'نحلة وزهرة ٣', 'Bee & flower 3', 'bee-03', 'free', { fontFamily: neat, color: '#35513C', weight: 700 }, { left: '16%', top: '30%', width: '68%', height: '42%' }, [685, 230]),
-  makeDesign('bee-04', 'bees', 'نحلة وزهرة ٤', 'Bee & flower 4', 'bee-04', 'free', { fontFamily: neat, color: '#35513C', weight: 700 }, { left: '16%', top: '30%', width: '68%', height: '42%' }, [685, 229]),
+  makeDesign('bee-01', 'bees', 'نحلة وزهرة ١', 'Bee & flower 1', 'bee-01', 'free', { fontFamily: neat, color: '#35513C', weight: 700 }, { left: '16%', top: '30%', width: '68%', height: '42%' }, [685, 229], { singleLine: true }),
+  makeDesign('bee-02', 'bees', 'نحلة وزهرة ٢', 'Bee & flower 2', 'bee-02', 'free', { fontFamily: neat, color: '#35513C', weight: 700 }, { left: '16%', top: '30%', width: '68%', height: '42%' }, [685, 229], { singleLine: true }),
+  makeDesign('bee-03', 'bees', 'نحلة وزهرة ٣', 'Bee & flower 3', 'bee-03', 'free', { fontFamily: neat, color: '#35513C', weight: 700 }, { left: '16%', top: '30%', width: '68%', height: '42%' }, [685, 230], { singleLine: true }),
+  makeDesign('bee-04', 'bees', 'نحلة وزهرة ٤', 'Bee & flower 4', 'bee-04', 'free', { fontFamily: neat, color: '#35513C', weight: 700 }, { left: '16%', top: '30%', width: '68%', height: '42%' }, [685, 229], { singleLine: true }),
 
   makeDesign('school-supplies-01', 'stationery', 'ألوان وفرشاة ١', 'Crayons & brushes 1', 'school-supplies-01', 'free', { fontFamily: friendly, color: '#93496F', weight: 800 }, { left: '17%', top: '21%', width: '66%', height: '58%' }, [357, 247]),
   makeDesign('school-supplies-02', 'stationery', 'ألوان وفرشاة ٢', 'Crayons & brushes 2', 'school-supplies-02', 'free', { fontFamily: friendly, color: '#386786', weight: 800 }, { left: '17%', top: '21%', width: '66%', height: '58%' }, [357, 247]),
