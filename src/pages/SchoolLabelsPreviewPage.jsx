@@ -70,11 +70,15 @@ function PreviewLines({ value, style, className = '', onOverflowChange, overflow
     const node = ref.current;
     if (!node) return undefined;
     let active = true;
+    // A couple of px of slack: sub-pixel rounding (fractional font sizes,
+    // line-height) can make scrollHeight/scrollWidth exceed the box by 1-2px
+    // even when the text visibly fits, which flashed a false clip warning.
+    const OVERFLOW_TOLERANCE_PX = 2;
     const measureOverflow = () => {
       if (!active || !node.clientWidth || !node.clientHeight) return;
       const children = Array.from(node.children);
       const height = children.reduce((sum, child) => sum + child.scrollHeight, 0);
-      onOverflowChange(overflowKey, height > node.clientHeight || children.some((child) => child.scrollWidth > child.clientWidth));
+      onOverflowChange(overflowKey, height > node.clientHeight + OVERFLOW_TOLERANCE_PX || children.some((child) => child.scrollWidth > child.clientWidth + OVERFLOW_TOLERANCE_PX));
     };
     measureOverflow();
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measureOverflow);
@@ -225,18 +229,58 @@ function SchoolLabelsPreviewPage() {
   }
 
   function chooseDesign(design) {
+    if (design.id !== selectedId) {
+      // Keep the user's layout tweaks when switching designs: if they adjusted
+      // the current design, seed the new design with the same font size /
+      // position / alignment (clamped to the new design's text area) instead
+      // of resetting to its defaults. Layouts already set on the new design
+      // are kept as-is; untouched designs keep their own defaults.
+      const newAreaWidth = areaNumber(design.area, 'width', 60);
+      const newAreaHeight = areaNumber(design.area, 'height', 60);
+      if (groupLayouts[selectedId]) {
+        const currentGroup = groupLayouts[selectedId];
+        const carriedGroup = {
+          sizeScale: currentGroup.sizeScale,
+          x: clamp(currentGroup.x, newAreaWidth / 2, 100 - newAreaWidth / 2),
+          y: clamp(currentGroup.y, newAreaHeight / 2, 100 - newAreaHeight / 2),
+          align: currentGroup.align,
+        };
+        setGroupLayouts((current) => (current[design.id] ? current : { ...current, [design.id]: carriedGroup }));
+      }
+      setLineLayouts((current) => {
+        const next = { ...current };
+        textLines.forEach((line) => {
+          const oldKey = `${selectedId}:${line.key}`;
+          const newKey = `${design.id}:${line.key}`;
+          if (!next[newKey] && current[oldKey]) {
+            const oldLine = current[oldKey];
+            const lineHeight = newAreaHeight / Math.max(1, textLines.length);
+            next[newKey] = {
+              sizeScale: oldLine.sizeScale,
+              x: clamp(oldLine.x, newAreaWidth / 2, 100 - newAreaWidth / 2),
+              y: clamp(oldLine.y, lineHeight / 2, 100 - lineHeight / 2),
+              align: oldLine.align,
+            };
+          }
+        });
+        return next;
+      });
+    }
     setSelectedId(design.id);
   }
 
   function updateText(setter, value) {
-    if (setter === setFreeText && value.split('\n').length !== freeText.split('\n').length) {
+    // Normalize pasted line breaks (Windows \r\n / old-Mac \r) to \n so a
+    // pasted multi-line text actually splits into separate lines.
+    const normalized = setter === setFreeText ? String(value).replace(/\r\n?/g, '\n') : value;
+    if (setter === setFreeText && normalized.split('\n').length !== freeText.split('\n').length) {
       const hadAdjustedLines = Object.keys(lineLayouts).some((key) => key.includes(':line-'));
       if (hadAdjustedLines) {
         setLineLayouts((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !key.includes(':line-'))));
         setLineResetNotice(true);
       }
     }
-    setter(value);
+    setter(normalized);
     setIsExample(false);
   }
 
