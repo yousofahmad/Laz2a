@@ -219,9 +219,12 @@ function SchoolLabelsPreviewPage() {
   );
   const selectedDesign = SCHOOL_LABEL_DESIGNS.find((design) => design.id === selectedId) || SCHOOL_LABEL_DESIGNS[0];
   const isSingleLineDesign = selectedDesign.singleLine === true;
-  const effectiveFreeText = isSingleLineDesign ? collapseToOneLine(freeText) : freeText;
+  // The text box shows the text as typed (line breaks become spaces, but
+  // spaces are kept — trimming here would eat the space just typed before
+  // the next word). The preview uses the tidied single line.
+  const effectiveFreeText = isSingleLineDesign ? String(freeText).replace(/\r\n?/g, ' ').replace(/\n/g, ' ') : freeText;
   const selectedCategory = SCHOOL_LABEL_CATEGORIES.find((category) => category.id === activeCategory);
-  const textForPreview = selectedDesign.mode === 'student' ? `${studentName}\n${studentClass}` : effectiveFreeText;
+  const textForPreview = selectedDesign.mode === 'student' ? `${studentName}\n${studentClass}` : (isSingleLineDesign ? collapseToOneLine(effectiveFreeText) : effectiveFreeText);
   const textLines = selectedDesign.mode === 'student'
     ? [
       { key: 'student-name', title: localizedCopy(language, 'Student name', 'اسم الطالب'), value: studentName },
@@ -236,8 +239,12 @@ function SchoolLabelsPreviewPage() {
   const areaHeight = areaNumber(selectedDesign.area, 'height', 60);
   // Single-line labels (animals + bees): auto-fit the one line to the label's
   // text area, so the default fills the shape and sits in the middle. The
-  // size slider still scales around this fit (100% = filled).
-  const fitScale = useMemo(() => {
+  // size slider still scales around this fit (100% = filled). Measured
+  // directly on every render (one canvas measureText call, cheap) so it
+  // always matches the current text; `fontsTick` re-runs it once the label
+  // fonts finish loading, so the width is measured with the real font.
+  const fitScale = (() => {
+    void fontsTick;
     if (!isSingleLineDesign) return 1;
     const line = String(textForPreview || '').trim();
     if (!line) return 1;
@@ -251,7 +258,7 @@ function SchoolLabelsPreviewPage() {
     const widthScale = (areaWidthPx * 0.94) / textWidth;
     const heightScale = areaHeightPx / (basePx * 1.3);
     return clamp(Math.min(widthScale, heightScale), 0.5, 2.5);
-  }, [isSingleLineDesign, textForPreview, selectedDesign, areaWidth, areaHeight, canvasWidth, fontsTick]);
+  })();
   const groupLayout = groupLayouts[selectedId] || defaultGroupLayout(selectedDesign);
   const currentLineLayouts = textLines.map((line, index) => (
     lineLayouts[`${selectedId}:${line.key}`] || defaultLineLayout(selectedDesign, index, textLines.length)
@@ -327,9 +334,10 @@ function SchoolLabelsPreviewPage() {
     // pasted multi-line text actually splits into separate lines.
     const normalized = setter === setFreeText ? String(value).replace(/\r\n?/g, '\n') : value;
     // Single-line designs join lines into one: Enter / pasted line breaks
-    // become spaces instead of a second line.
+    // become spaces instead of a second line. Only the line breaks go —
+    // trimming here would eat the space just typed before the next word.
     const nextValue = setter === setFreeText && selectedDesign.singleLine === true
-      ? collapseToOneLine(normalized)
+      ? String(normalized).replace(/\n/g, ' ')
       : normalized;
     if (setter === setFreeText && nextValue.split('\n').length !== effectiveFreeText.split('\n').length) {
       const hadAdjustedLines = Object.keys(lineLayouts).some((key) => key.includes(':line-'));
