@@ -12,6 +12,15 @@ const DRAFT_KEY = 'laz2a_school_label_preview_draft_v1';
 const clamp = (value, min, max) => Math.min(max, Math.max(min, Number(value) || 0));
 const areaNumber = (area, key, fallback) => parseFloat(area?.[key]) || fallback;
 
+// Long thin labels (animals + bees) fit one line only: two lines are too
+// much for their short strip, so line breaks collapse into spaces.
+const collapseToOneLine = (value) => String(value || '')
+  .replace(/\r\n?/g, '\n')
+  .split('\n')
+  .map((line) => line.trim())
+  .filter(Boolean)
+  .join(' ');
+
 function readDraft() {
   try {
     const draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || '{}');
@@ -185,14 +194,16 @@ function SchoolLabelsPreviewPage() {
     [activeCategory],
   );
   const selectedDesign = SCHOOL_LABEL_DESIGNS.find((design) => design.id === selectedId) || SCHOOL_LABEL_DESIGNS[0];
+  const isSingleLineDesign = selectedDesign.singleLine === true;
+  const effectiveFreeText = isSingleLineDesign ? collapseToOneLine(freeText) : freeText;
   const selectedCategory = SCHOOL_LABEL_CATEGORIES.find((category) => category.id === activeCategory);
-  const textForPreview = selectedDesign.mode === 'student' ? `${studentName}\n${studentClass}` : freeText;
+  const textForPreview = selectedDesign.mode === 'student' ? `${studentName}\n${studentClass}` : effectiveFreeText;
   const textLines = selectedDesign.mode === 'student'
     ? [
       { key: 'student-name', title: localizedCopy(language, 'Student name', 'اسم الطالب'), value: studentName },
       { key: 'student-class', title: localizedCopy(language, 'Class / grade', 'الفصل / الصف'), value: studentClass },
     ]
-    : String(freeText || '').split('\n').map((value, index) => ({
+    : String(effectiveFreeText || '').split('\n').map((value, index) => ({
       key: `line-${index}`,
       title: localizedCopy(language, `Line ${index + 1}`, `السطر ${index + 1}`),
       value,
@@ -273,14 +284,19 @@ function SchoolLabelsPreviewPage() {
     // Normalize pasted line breaks (Windows \r\n / old-Mac \r) to \n so a
     // pasted multi-line text actually splits into separate lines.
     const normalized = setter === setFreeText ? String(value).replace(/\r\n?/g, '\n') : value;
-    if (setter === setFreeText && normalized.split('\n').length !== freeText.split('\n').length) {
+    // Single-line designs join lines into one: Enter / pasted line breaks
+    // become spaces instead of a second line.
+    const nextValue = setter === setFreeText && selectedDesign.singleLine === true
+      ? collapseToOneLine(normalized)
+      : normalized;
+    if (setter === setFreeText && nextValue.split('\n').length !== effectiveFreeText.split('\n').length) {
       const hadAdjustedLines = Object.keys(lineLayouts).some((key) => key.includes(':line-'));
       if (hadAdjustedLines) {
         setLineLayouts((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !key.includes(':line-'))));
         setLineResetNotice(true);
       }
     }
-    setter(normalized);
+    setter(nextValue);
     setIsExample(false);
   }
 
@@ -412,8 +428,9 @@ function SchoolLabelsPreviewPage() {
             ) : (
               <label className="school-label-input-field school-label-input-field--textarea">
                 <span>{localizedCopy(language, 'Text to print', 'النص اللي هيتطبع')}</span>
-                <textarea value={freeText} rows={3} maxLength={90} onChange={(event) => updateText(setFreeText, event.target.value)} placeholder={localizedCopy(language, 'Write a few lines…', 'اكتب كذا سطر…')} dir="auto" />
-                <small>{localizedCopy(language, `${freeText.length}/90 characters`, `${freeText.length} من ٩٠ حرف`)}</small>
+                <textarea value={effectiveFreeText} rows={isSingleLineDesign ? 1 : 3} maxLength={90} onChange={(event) => updateText(setFreeText, event.target.value)} placeholder={localizedCopy(language, isSingleLineDesign ? 'Write one line…' : 'Write a few lines…', isSingleLineDesign ? 'اكتب سطر واحد…' : 'اكتب كذا سطر…')} dir="auto" />
+                <small>{localizedCopy(language, `${effectiveFreeText.length}/90 characters`, `${effectiveFreeText.length} من ٩٠ حرف`)}</small>
+                {isSingleLineDesign && <small>{localizedCopy(language, 'This label fits one line — extra lines are joined into one.', 'الليبل ده سطر واحد — السطور الزيادة هتتجمع في سطر واحد.')}</small>}
               </label>
             )}
 
@@ -422,7 +439,7 @@ function SchoolLabelsPreviewPage() {
                 <div>
                   <h3>{localizedCopy(language, 'Text size & position', 'حجم الكتابة ومكانها')}</h3>
                   <p>{localizedCopy(language, 'Adjust all lines together or set each line separately.', 'ظبط كل السطور سوا أو خصص حجم ومكان كل سطر.')}</p>
-                  <p>{localizedCopy(language, 'Adding or removing a line resets individual line adjustments for free-text designs.', 'لو ضفت أو مسحت سطر، ضبط السطور الفردي للأشكال ذات النص الحر بيرجع للوضع الأصلي.')}</p>
+                  {!isSingleLineDesign && <p>{localizedCopy(language, 'Adding or removing a line resets individual line adjustments for free-text designs.', 'لو ضفت أو مسحت سطر، ضبط السطور الفردي للأشكال ذات النص الحر بيرجع للوضع الأصلي.')}</p>}
                 </div>
               </div>
               {lineResetNotice && <div className="school-label-layout-warning" role="status">{localizedCopy(language, 'Line adjustments were reset because the number of lines changed.', 'رجّعنا ضبط السطور للوضع الأصلي عشان عدد السطور اتغيّر.')}</div>}
