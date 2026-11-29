@@ -21,6 +21,22 @@ const collapseToOneLine = (value) => String(value || '')
   .filter(Boolean)
   .join(' ');
 
+// Measure one line of text at a given CSS font, for auto-fit. A shared
+// off-screen canvas keeps it cheap; returns 0 when measurement is unavailable.
+let measureCanvas = null;
+function measureTextWidth(text, font) {
+  try {
+    if (typeof document === 'undefined') return 0;
+    if (!measureCanvas) measureCanvas = document.createElement('canvas');
+    const ctx = measureCanvas.getContext('2d');
+    if (!ctx) return 0;
+    ctx.font = font;
+    return ctx.measureText(text || '').width;
+  } catch (error) {
+    return 0;
+  }
+}
+
 function readDraft() {
   try {
     const draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || '{}');
@@ -165,6 +181,14 @@ function SchoolLabelsPreviewPage() {
   const [lineResetNotice, setLineResetNotice] = useState(false);
   const previewCanvasRef = useRef(null);
   const [canvasWidth, setCanvasWidth] = useState(576);
+  // Re-measure the auto-fit once the label fonts finish loading, so the
+  // width is measured with the real font, not the fallback.
+  const [fontsTick, setFontsTick] = useState(0);
+  useEffect(() => {
+    let active = true;
+    if (document.fonts?.ready) document.fonts.ready.then(() => { if (active) setFontsTick((tick) => tick + 1); });
+    return () => { active = false; };
+  }, []);
 
   const onOverflowChange = useCallback((key, overflow) => {
     setOverflowByKey((current) => current[key] === overflow ? current : { ...current, [key]: overflow });
@@ -210,6 +234,24 @@ function SchoolLabelsPreviewPage() {
     }));
   const areaWidth = areaNumber(selectedDesign.area, 'width', 60);
   const areaHeight = areaNumber(selectedDesign.area, 'height', 60);
+  // Single-line labels (animals + bees): auto-fit the one line to the label's
+  // text area, so the default fills the shape and sits in the middle. The
+  // size slider still scales around this fit (100% = filled).
+  const fitScale = useMemo(() => {
+    if (!isSingleLineDesign) return 1;
+    const line = String(textForPreview || '').trim();
+    if (!line) return 1;
+    const basePx = previewFontSize(textForPreview, selectedDesign.mode) * canvasWidth / 576;
+    if (!basePx) return 1;
+    const textWidth = measureTextWidth(line, `${selectedDesign.style.weight} ${basePx}px ${selectedDesign.style.fontFamily}`);
+    if (!textWidth) return 1;
+    const areaWidthPx = (areaWidth / 100) * canvasWidth;
+    const canvasHeightPx = canvasWidth * selectedDesign.height / selectedDesign.width;
+    const areaHeightPx = (areaHeight / 100) * canvasHeightPx;
+    const widthScale = (areaWidthPx * 0.94) / textWidth;
+    const heightScale = areaHeightPx / (basePx * 1.3);
+    return clamp(Math.min(widthScale, heightScale), 0.5, 2.5);
+  }, [isSingleLineDesign, textForPreview, selectedDesign, areaWidth, areaHeight, canvasWidth, fontsTick]);
   const groupLayout = groupLayouts[selectedId] || defaultGroupLayout(selectedDesign);
   const currentLineLayouts = textLines.map((line, index) => (
     lineLayouts[`${selectedId}:${line.key}`] || defaultLineLayout(selectedDesign, index, textLines.length)
@@ -226,9 +268,9 @@ function SchoolLabelsPreviewPage() {
       fontWeight: selectedDesign.style.weight,
       color: selectedDesign.style.color,
       area: selectedDesign.area,
-      groupBaseFontSize: previewFontSize(textForPreview, selectedDesign.mode),
-      lineBaseFontSizes: textLines.map((line) => previewFontSize(line.value, selectedDesign.mode)),
-      fit: 'none',
+      groupBaseFontSize: previewFontSize(textForPreview, selectedDesign.mode) * (isSingleLineDesign ? fitScale : 1),
+      lineBaseFontSizes: textLines.map((line) => previewFontSize(line.value, selectedDesign.mode) * (isSingleLineDesign ? fitScale : 1)),
+      fit: isSingleLineDesign ? 'fill' : 'none',
     },
     fields: selectedDesign.mode === 'student' ? { name: studentName, className: studentClass } : undefined,
   });
@@ -323,7 +365,7 @@ function SchoolLabelsPreviewPage() {
   const groupPreviewStyle = {
     ...positionedBox(selectedDesign, groupLayout, areaHeight),
     ...typography,
-    fontSize: `${previewFontSize(textForPreview, selectedDesign.mode) * groupLayout.sizeScale / 100 * canvasWidth / 576}px`,
+    fontSize: `${previewFontSize(textForPreview, selectedDesign.mode) * groupLayout.sizeScale / 100 * canvasWidth / 576 * (isSingleLineDesign ? fitScale : 1)}px`,
     textAlign: groupLayout.align,
   };
 
@@ -399,7 +441,7 @@ function SchoolLabelsPreviewPage() {
                 const style = {
                   ...positionedBox(selectedDesign, settings, lineHeight),
                   ...typography,
-                  fontSize: `${previewFontSize(line.value, selectedDesign.mode) * settings.sizeScale / 100 * canvasWidth / 576}px`,
+                  fontSize: `${previewFontSize(line.value, selectedDesign.mode) * settings.sizeScale / 100 * canvasWidth / 576 * (isSingleLineDesign ? fitScale : 1)}px`,
                   textAlign: settings.align,
                 };
                 return <PreviewLines key={line.key} value={line.value} style={style} overflowKey={line.key} onOverflowChange={onOverflowChange} />;
