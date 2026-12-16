@@ -13,6 +13,7 @@ import { localizedProductTitle } from '../utils/localization';
 import { CAIRO_METRO_LINES } from '../data/cairoMetroStations';
 import englishStationLabels from '../data/cairoMetroStations.en.json';
 import { buildOrderNotes } from '../utils/orderCustomization';
+import { getProductUnitPrice } from '../utils/productPricing';
 
 // ── Delivery options ─────────────────────────────────────────────────────────
 const FREE_METRO_STATIONS = new Set(['حلمية الزيتون', 'حدائق الزيتون']);
@@ -366,6 +367,20 @@ function CheckoutPage() {
               {cart.filter((item) => item.customization).map((item, index) => {
                 const customization = item.customization;
                 const text = customization.text || [customization.fields?.name, customization.fields?.className].filter(Boolean).join('\n');
+                if (customization.type === 'school_label_package') {
+                  return (
+                    <span key={`${item.product.id}:package:${index}`}>
+                      {localizedProductTitle(item.product, language)} × {item.quantity}
+                      <br />{[customization.fields?.name, customization.fields?.className].filter(Boolean).join(' — ')}
+                      {(customization.slots || []).map((slot) => (
+                        <span key={slot.key} style={{ display: 'block' }}>
+                          {slot.quantity} × {language === 'ar' ? slot.designTitleAr : slot.designTitleEn}
+                          {slot.sizeCm ? ` (${slot.sizeCm.width}×${slot.sizeCm.height} ${localizedCopy(language, 'cm', 'سم')})` : ''}
+                        </span>
+                      ))}
+                    </span>
+                  );
+                }
                 return (
                   <span key={`${item.product.id}:${customization.designId || index}:${index}`}>
                     {localizedProductTitle(item.product, language)} — {language === 'ar' ? customization.designTitleAr : customization.designTitleEn} × {item.quantity}
@@ -380,16 +395,16 @@ function CheckoutPage() {
           <div className="checkout-items-summary" style={{ marginBottom: '1.25rem' }}>
             <strong>{localizedCopy(language, 'Your order', 'طلبك')}</strong>
             <ul style={{ listStyle: 'none', padding: 0, margin: '0.5rem 0 0' }}>
-              {cart.map((item) => (
+              {cart.map((item, itemIndex) => (
                 <li
-                  key={`${item.product.id}:${item.variant || ''}`}
+                  key={`${item.product.id}:${item.variant || ''}:${JSON.stringify(item.customization || null)}:${itemIndex}`}
                   style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', padding: '0.35rem 0', borderBottom: '1px solid #222' }}
                 >
                   <span>
                     {localizedProductTitle(item.product, language)}
                     {item.variant ? ` — ${item.variant}` : ''} × {item.quantity}
                   </span>
-                  <strong>{Number(item.product.base_price ?? item.product.price ?? 10) * item.quantity} {localizedCopy(language, 'EGP', 'جنيه')}</strong>
+                  <strong>{getProductUnitPrice(item.product) * item.quantity} {localizedCopy(language, 'EGP', 'جنيه')}</strong>
                 </li>
               ))}
             </ul>

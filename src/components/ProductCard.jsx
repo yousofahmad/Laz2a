@@ -21,11 +21,12 @@ function ProductCard({ product }) {
   const productTitle = localizedProductTitle(product, language);
   const productDescription = localizedProductDescription(product, language);
   const hasDiscount = isProductDiscountActive(product);
+  const productLink = product.requires_customization ? (product.customization_route || '/labels-preview') : '/product/' + product.id;
 
   return (
     <div className="product-card">
       {/* Image — click navigates to product detail page */}
-      <Link to={'/product/' + product.id} className="product-card-img-link">
+      <Link to={productLink} className="product-card-img-link">
         <div className={`product-card-img-wrap ${!imgLoaded ? 'skeleton-box' : ''}`}>
           <img
             src={imageSrc}
@@ -53,7 +54,7 @@ function ProductCard({ product }) {
       {/* Card body */}
       <div className="product-card-body">
         <span className="product-card-id">#{product.id}</span>
-        <Link to={'/product/' + product.id} className="product-card-name-link">
+        <Link to={productLink} className="product-card-name-link">
           <p className="product-card-name">{productTitle}</p>
         </Link>
         <p className="product-card-desc">{productDescription}</p>
@@ -66,7 +67,12 @@ function ProductCard({ product }) {
           <span>{getProductUnitPrice(product)} {localizedCopy(language, 'EGP', 'جنيه')}</span>
         </span>
 
-        {isInCart ? (
+        {product.requires_customization ? (
+          <Link className="btn btn-metallic-gold w-100 flex-grow-1" to={productLink}>
+            <FaCartPlus style={{ marginLeft: '5px' }} />
+            {localizedCopy(language, 'Customize', 'خصّصها')}
+          </Link>
+        ) : isInCart ? (
           <button className="btn-in-cart w-100 flex-grow-1">
             <FaCheck style={{ marginLeft: '5px' }} />
             {localizedCopy(language, 'In cart', 'في السلة')} ({cartItem.quantity})

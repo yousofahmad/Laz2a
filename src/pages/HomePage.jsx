@@ -37,6 +37,7 @@ function HomePage() {
   const filteredProducts = useMemo(function () {
     const query = searchQuery.trim().toLowerCase();
     return catalog.filter(function (p) {
+      if (p.hidden_from_catalog) return false;
       const isCol = !!p.isCollection;
       if (mainTab === 'collections' && !isCol) return false;
       if (mainTab === 'individual' && isCol) return false;

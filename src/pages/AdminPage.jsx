@@ -20,8 +20,11 @@ import {
 } from 'react-icons/fa';
 import { isSupabaseConfigured, supabase } from '../supabaseClient';
 import productCatalog from '../data/catalog.json';
+import { SCHOOL_LABEL_PACKAGE_PRODUCT } from '../data/schoolLabelPackage';
 
-const ORDER_PRODUCTS_BY_ID = new Map(productCatalog.map((product) => [String(product.id), product]));
+const ORDER_PRODUCTS_BY_ID = new Map(
+  [...productCatalog, SCHOOL_LABEL_PACKAGE_PRODUCT].map((product) => [String(product.id), product]),
+);
 
 function getOrderItemImageCode(item) {
   const productId = item?.product_id ?? item?.id ?? item?.productId;

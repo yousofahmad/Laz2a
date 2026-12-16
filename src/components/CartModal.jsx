@@ -68,8 +68,25 @@ function CartModal({ show, onHide }) {
                 {selectedVariant && <div className="cart-item-variant">{localizedCopy(language, selectedVariant.label_en, selectedVariant.label_ar)}</div>}
                 {item.customization && (
                   <div style={{ marginTop: '0.25rem', color: 'var(--text-secondary)', fontSize: '0.78rem' }}>
-                    <strong>{item.customization.designTitleAr || item.customization.designTitleEn || t('Custom text', 'نص مخصص')}</strong>
-                    <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{item.customization.text || [item.customization.fields?.name, item.customization.fields?.className].filter(Boolean).join('\n')}</div>
+                    {item.customization.type === 'school_label_package' ? (
+                      <>
+                        <strong>{t(item.customization.packageNameEn, item.customization.packageNameAr)}</strong>
+                        <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+                          {[item.customization.fields?.name, item.customization.fields?.className].filter(Boolean).join(' — ')}
+                        </div>
+                        {(item.customization.slots || []).map((slot) => (
+                          <div key={slot.key}>
+                            {slot.quantity} × {language === 'ar' ? slot.designTitleAr : slot.designTitleEn}
+                            {slot.sizeCm ? ` (${slot.sizeCm.width}×${slot.sizeCm.height} ${t('cm', 'سم')})` : ''}
+                          </div>
+                        ))}
+                      </>
+                    ) : (
+                      <>
+                        <strong>{language === 'ar' ? (item.customization.designTitleAr || item.customization.designTitleEn) : (item.customization.designTitleEn || item.customization.designTitleAr) || t('Custom text', 'نص مخصص')}</strong>
+                        <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{item.customization.text || [item.customization.fields?.name, item.customization.fields?.className].filter(Boolean).join('\n')}</div>
+                      </>
+                    )}
                   </div>
                 )}
               </div>

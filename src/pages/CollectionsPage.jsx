@@ -9,7 +9,7 @@ export default function CollectionsPage() {
   const { language } = useLanguage();
 
   const collections = useMemo(
-    () => catalog.filter((p) => !!p.isCollection),
+    () => catalog.filter((p) => !!p.isCollection && !p.hidden_from_catalog),
     [catalog]
   );
 

@@ -1,0 +1,61 @@
+{
+  "productId": 9101,
+  "price": 250,
+  "currency": "EGP",
+  "titleAr": "باكدج ليبلات مدرسية مختلطة ({total} ليبل)",
+  "titleEn": "Mixed school name labels package ({total} labels)",
+  "categoryAr": "ليبلات مدرسية",
+  "categoryEn": "School labels",
+  "image": "Custom/School-Labels/subject-arabic.webp",
+  "slots": [
+    {
+      "key": "subject",
+      "quantity": 8,
+      "categories": [
+        "subjects"
+      ],
+      "titleAr": "ليبلات مواد كبيرة",
+      "titleEn": "Large subject labels",
+      "shortTitleAr": "مواد",
+      "shortTitleEn": "Subjects",
+      "sizeCm": {
+        "width": 5.5,
+        "height": 6.5
+      },
+      "textMode": "student"
+    },
+    {
+      "key": "stationery",
+      "quantity": 8,
+      "categories": [
+        "stationery"
+      ],
+      "titleAr": "ليبلات أدوات مدرسية",
+      "titleEn": "School supplies labels",
+      "shortTitleAr": "أدوات",
+      "shortTitleEn": "Supplies",
+      "sizeCm": {
+        "width": 6,
+        "height": 4
+      },
+      "textMode": "name"
+    },
+    {
+      "key": "strip",
+      "quantity": 14,
+      "categories": [
+        "animals",
+        "bees"
+      ],
+      "titleAr": "شرايط أسماء",
+      "titleEn": "Name strips",
+      "shortTitleAr": "شرايط",
+      "shortTitleEn": "Strips",
+      "sizeCm": {
+        "width": 7,
+        "height": 2.2
+      },
+      "textMode": "name"
+    }
+  ]
+}

@@ -25,6 +25,7 @@ const ENGLISH_CATEGORIES = {
   'كوليكشنات': 'Collections',
   'فلسطين': 'Palestine',
   'الكتب والقراءة': 'Books & Reading',
+  'ليبلات مدرسية': 'School labels',
 };
 
 export function localizedCategory(category, language) {
@@ -35,11 +36,11 @@ export function localizedCategory(category, language) {
 export function localizedProductTitle(product, language) {
   if (!product) return '';
   if (language === 'ar') return product.title || product.title_original || '';
-  return englishCatalog[String(product.id)]?.title || product.title_original || product.title || '';
+  return product.title_en || englishCatalog[String(product.id)]?.title || product.title_original || product.title || '';
 }
 
 export function localizedProductDescription(product, language) {
   if (!product) return '';
   if (language === 'ar') return product.description_ar || product.category_name_ar || '';
-  return englishCatalog[String(product.id)]?.description || localizedCategory(product.category_name_ar, language);
+  return product.description_en || englishCatalog[String(product.id)]?.description || localizedCategory(product.category_name_ar, language);
 }

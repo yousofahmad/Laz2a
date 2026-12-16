@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link, Navigate } from 'react-router-dom';
 import { Container, Row, Col, Button } from 'react-bootstrap';
 import { FaCartPlus, FaCheck, FaArrowRight, FaTag } from 'react-icons/fa';
 import { useCart } from '../CartContext';
@@ -57,6 +57,10 @@ function ProductPage() {
   const productTitle = localizedProductTitle(product, language);
   const productDescription = localizedProductDescription(product, language);
   const productCategory = localizedCategory(product && product.category_name_ar, language);
+
+  if (product?.requires_customization) {
+    return <Navigate to={product.customization_route || '/labels-preview'} replace />;
+  }
 
   // Check cart state for this product
   const cartItem = cart.find(function (item) {
