@@ -22,17 +22,20 @@ def sql_text(value: str) -> str:
 
 products = json.loads(CATALOG.read_text(encoding="utf-8"))
 package = json.loads(SCHOOL_LABEL_PACKAGE.read_text(encoding="utf-8"))
-package_total = sum(int(slot["quantity"]) for slot in package["slots"])
-package_product = {
-    "id": package["productId"],
-    "title": str(package["titleAr"]).replace("{total}", str(package_total)),
-    "isCollection": True,
-    "price": package["price"],
-}
+package_products = [
+    {
+        "id": tier["productId"],
+        "title": str(package["titleAr"]).replace("{total}", str(int(tier["total"]))),
+        "isCollection": True,
+        "price": tier["price"],
+    }
+    for tier in package["tiers"]
+]
 if args.package_only:
-    products = [package_product]
-elif not any(int(product["id"]) == int(package_product["id"]) for product in products):
-    products = [*products, package_product]
+    products = package_products
+else:
+    existing_ids = {int(product["id"]) for product in products}
+    products = [*products, *[p for p in package_products if int(p["id"]) not in existing_ids]]
 seen = set()
 rows = []
 for product in products:

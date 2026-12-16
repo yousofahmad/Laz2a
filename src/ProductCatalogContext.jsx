@@ -1,11 +1,13 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import catalogProducts from './data/catalog.json';
-import { SCHOOL_LABEL_PACKAGE_PRODUCT } from './data/schoolLabelPackage';
-
-const localCatalog = catalogProducts.some((product) => String(product.id) === String(SCHOOL_LABEL_PACKAGE_PRODUCT.id))
-  ? catalogProducts
-  : [...catalogProducts, SCHOOL_LABEL_PACKAGE_PRODUCT];
+import { SCHOOL_LABEL_PACKAGE_PRODUCTS } from './data/schoolLabelPackage';
 import { supabase } from './supabaseClient';
+
+const catalogIds = new Set(catalogProducts.map((product) => String(product.id)));
+const localCatalog = [
+  ...catalogProducts,
+  ...SCHOOL_LABEL_PACKAGE_PRODUCTS.filter((product) => !catalogIds.has(String(product.id))),
+];
 
 const ProductCatalogContext = createContext({
   products: localCatalog,

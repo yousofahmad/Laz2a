@@ -62,7 +62,8 @@ export function buildSchoolLabelCustomization({
 
 export function buildSchoolLabelPackageCustomization({
   config,
-  totalLabels,
+  tier,
+  distribution,
   price,
   selections,
   studentName,
@@ -71,20 +72,29 @@ export function buildSchoolLabelPackageCustomization({
 }) {
   const name = String(studentName ?? '').trim();
   const className = String(studentClass ?? '').trim();
-  const slots = (config?.slots || []).map((slot) => {
-    const design = selections?.[slot.key] || {};
-    const detail = slotCustomizations?.[slot.key] || {};
+  const types = config?.types || [];
+  const counts = {};
+  types.forEach((type) => {
+    const value = Math.floor(Number(distribution?.[type.key]));
+    counts[type.key] = Number.isFinite(value) && value > 0 ? value : 0;
+  });
+  const totalLabels = Number(tier?.total || Object.values(counts).reduce((sum, count) => sum + count, 0));
+  const allSlots = types.map((type) => {
+    const design = selections?.[type.key] || {};
+    const detail = slotCustomizations?.[type.key] || {};
     return {
-      key: slot.key,
-      quantity: Number(slot.quantity || 0),
-      categories: [...(slot.categories || [])],
-      sizeCm: { ...(slot.sizeCm || {}) },
-      textMode: slot.textMode || 'name',
+      key: type.key,
+      quantity: counts[type.key],
+      titleAr: type.titleAr || '',
+      titleEn: type.titleEn || '',
+      categories: [...(type.categories || [])],
+      sizeCm: { ...(type.sizeCm || {}) },
+      textMode: type.textMode || 'name',
       designId: design.id || '',
       designTitleAr: design.title_ar || '',
       designTitleEn: design.title_en || '',
       designCategory: design.category || '',
-      text: detail.text || (slot.textMode === 'student' ? `${name}\n${className}` : name),
+      text: detail.text || (type.textMode === 'student' ? `${name}\n${className}` : name),
       layoutMode: detail.layoutMode || 'all',
       lines: detail.lines || [],
       ...(detail.groupLayout ? { groupLayout: detail.groupLayout } : {}),
@@ -92,7 +102,11 @@ export function buildSchoolLabelPackageCustomization({
       ...(detail.rendering ? { rendering: detail.rendering } : {}),
     };
   });
-  const composition = slots.map(({ key, quantity, sizeCm }) => ({ key, quantity, sizeCm }));
+  // Only types the customer actually ordered carry a design/layout into
+  // cart, checkout and the order notes; the full distribution (including
+  // zeros) stays explicit in `distribution` and `composition`.
+  const slots = allSlots.filter((slot) => slot.quantity > 0);
+  const composition = allSlots.map(({ key, quantity, sizeCm }) => ({ key, quantity, sizeCm }));
   const designSummaryAr = slots
     .map((slot) => `${slot.quantity} × ${slot.designTitleAr || slot.key}`)
     .join(' + ');
@@ -102,13 +116,15 @@ export function buildSchoolLabelPackageCustomization({
 
   return {
     type: 'school_label_package',
-    version: 2,
-    productId: config?.productId ?? null,
+    version: 3,
+    productId: tier?.productId ?? null,
     packageNameAr: `باكدج ليبلات مدرسية مختلطة (${totalLabels} ليبل)`,
     packageNameEn: `Mixed school name labels package (${totalLabels} labels)`,
-    price: Number(price ?? config?.price ?? 0),
+    price: Number(price ?? tier?.price ?? 0),
     currency: config?.currency || 'EGP',
-    totalLabels: Number(totalLabels || slots.reduce((sum, slot) => sum + slot.quantity, 0)),
+    totalLabels,
+    tier: tier ? { productId: tier.productId, total: Number(tier.total), price: Number(tier.price) } : null,
+    distribution: counts,
     composition,
     slots,
     designIds: Object.fromEntries(slots.map((slot) => [slot.key, slot.designId])),

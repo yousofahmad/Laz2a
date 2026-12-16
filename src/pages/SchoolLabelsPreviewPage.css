@@ -335,3 +335,91 @@
   .school-labels-slot-tab:hover,
   .school-label-design-card:hover { transform: none; }
 }
+
+/* Tier picker + free distribution */
+.school-labels-tier-picker { margin-bottom: 1rem; }
+.school-labels-tier-picker h2 { font-size: 1.05rem; font-weight: 900; margin: 0 0 0.6rem; }
+.school-labels-tier-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.7rem;
+  margin-bottom: 1.1rem;
+}
+.school-labels-tier-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  padding: 0.8rem 0.6rem;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease;
+}
+.school-labels-tier-option:hover { transform: translateY(-1px); border-color: rgba(201,168,76,0.75); }
+.school-labels-tier-option strong { color: var(--text-primary); font-size: 1.15rem; font-weight: 900; }
+.school-labels-tier-option span { color: var(--color-gold-light); font-weight: 800; }
+.school-labels-tier-option.is-active {
+  border-color: var(--color-gold);
+  background: rgba(201,168,76,0.1);
+  box-shadow: 0 0 0 1px rgba(201,168,76,0.18);
+}
+.school-labels-distribution-status { color: var(--text-secondary); font-weight: 700; margin: 0 0 0.7rem; }
+.school-labels-distribution-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+.school-labels-distribution-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  padding: 0.6rem 0.7rem;
+  background: var(--bg-card);
+}
+.school-labels-distribution-copy { display: flex; flex-direction: column; min-width: 0; }
+.school-labels-distribution-copy strong { color: var(--text-primary); font-size: 0.9rem; }
+.school-labels-distribution-copy small { color: var(--text-muted); font-size: 0.76rem; }
+.school-labels-stepper { display: inline-flex; align-items: center; gap: 0.3rem; flex: 0 0 auto; }
+.school-labels-stepper button {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-page);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+.school-labels-stepper button:disabled { opacity: 0.35; cursor: not-allowed; }
+.school-labels-stepper input {
+  width: 52px;
+  height: 36px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-page);
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 900;
+  text-align: center;
+}
+.school-labels-package-preview.is-zero { opacity: 0.55; }
+.school-labels-add-hint { color: var(--text-secondary); font-size: 0.86rem; font-weight: 700; }
+.school-labels-add-cta:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+@media (max-width: 760px) {
+  .school-labels-distribution-grid { grid-template-columns: 1fr; }
+  .school-labels-tier-options { gap: 0.45rem; }
+  .school-labels-tier-option strong { font-size: 1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .school-labels-tier-option { transition: none; }
+  .school-labels-tier-option:hover { transform: none; }
+}

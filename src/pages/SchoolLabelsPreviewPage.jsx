@@ -8,10 +8,13 @@ import { useCart } from '../CartContext';
 import { useProductCatalog } from '../ProductCatalogContext';
 import {
   SCHOOL_LABEL_PACKAGE_CONFIG,
-  SCHOOL_LABEL_PACKAGE_PRODUCT,
-  SCHOOL_LABEL_PACKAGE_TOTAL,
-  schoolLabelPackageComposition,
+  SCHOOL_LABEL_PACKAGE_TIERS,
+  SCHOOL_LABEL_PACKAGE_TYPES,
+  getSchoolLabelPackageProduct,
   schoolLabelPackageDescription,
+  schoolLabelPackageTierByTotal,
+  schoolLabelPackageTypes,
+  validateSchoolLabelDistribution,
 } from '../data/schoolLabelPackage';
 import { buildSchoolLabelCustomization, buildSchoolLabelPackageCustomization } from '../utils/schoolLabelCustomization';
 import { getProductUnitPrice } from '../utils/productPricing';
@@ -19,9 +22,10 @@ import './SchoolLabelsPreviewPage.css';
 
 const SAMPLE_NAME = 'نور أحمد';
 const SAMPLE_CLASS = 'الصف الثاني';
-const DRAFT_KEY = 'laz2a_school_label_package_draft_v2';
+const DRAFT_KEY = 'laz2a_school_label_package_draft_v3';
+const PREVIOUS_DRAFT_KEY = 'laz2a_school_label_package_draft_v2';
 const LEGACY_DRAFT_KEY = 'laz2a_school_label_preview_draft_v1';
-const PACKAGE_SLOTS = SCHOOL_LABEL_PACKAGE_CONFIG.slots;
+const PACKAGE_SLOTS = SCHOOL_LABEL_PACKAGE_TYPES;
 const designById = (id) => SCHOOL_LABEL_DESIGNS.find((design) => design.id === id);
 const firstDesignForSlot = (slot) => SCHOOL_LABEL_DESIGNS.find((design) => slot.categories.includes(design.category));
 const slotForDesign = (design) => PACKAGE_SLOTS.find((slot) => slot.categories.includes(design?.category));
@@ -56,7 +60,9 @@ function measureTextWidth(text, font) {
 function readDraft() {
   try {
     const draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || '{}');
-    if (draft && typeof draft === 'object' && draft.version === 2) return draft;
+    if (draft && typeof draft === 'object' && draft.version === 3) return draft;
+    const previous = JSON.parse(localStorage.getItem(PREVIOUS_DRAFT_KEY) || '{}');
+    if (previous && typeof previous === 'object' && previous.version === 2) return previous;
     const legacy = JSON.parse(localStorage.getItem(LEGACY_DRAFT_KEY) || '{}');
     return legacy && typeof legacy === 'object' && legacy.version === 1 ? legacy : {};
   } catch (error) {
@@ -79,12 +85,28 @@ function initialSelections(draft) {
 }
 
 function initialStudentField(draft, field) {
-  if (draft.version === 2) return typeof draft[field] === 'string' ? draft[field] : '';
+  if (draft.version === 2 || draft.version === 3) return typeof draft[field] === 'string' ? draft[field] : '';
   const legacyDesign = designById(draft.selectedId);
   if (draft.isExample === false && legacyDesign?.mode === 'student' && typeof draft[field] === 'string') {
     return draft[field];
   }
   return '';
+}
+
+function initialTierTotal(draft) {
+  if (draft.version === 3 && schoolLabelPackageTierByTotal(draft.tierTotal)) return Number(draft.tierTotal);
+  // Default to the middle tier; the customer can switch freely.
+  const middle = SCHOOL_LABEL_PACKAGE_TIERS[Math.floor(SCHOOL_LABEL_PACKAGE_TIERS.length / 2)];
+  return middle ? Number(middle.total) : 0;
+}
+
+function initialDistribution(draft) {
+  const distribution = {};
+  PACKAGE_SLOTS.forEach((slot) => {
+    const saved = draft.version === 3 ? Math.floor(Number(draft.distribution?.[slot.key])) : 0;
+    distribution[slot.key] = Number.isFinite(saved) && saved > 0 ? saved : 0;
+  });
+  return distribution;
 }
 
 function computeFitScale(design, text, canvasWidth) {
@@ -264,7 +286,6 @@ function LabelPreview({
     void fontsTick;
     return computeFitScale(design, text, canvasWidth);
   })();
-  const areaWidth = areaNumber(design.area, 'width', 60);
   const areaHeight = areaNumber(design.area, 'height', 60);
   const typography = {
     color: design.style.color,
@@ -330,6 +351,8 @@ function SchoolLabelsPreviewPage() {
   const { addToCart } = useCart();
   const { products } = useProductCatalog();
   const [draft] = useState(readDraft);
+  const [tierTotal, setTierTotal] = useState(() => initialTierTotal(draft));
+  const [distribution, setDistribution] = useState(() => initialDistribution(draft));
   const [selections, setSelections] = useState(() => initialSelections(draft));
   const [activeSlotKey, setActiveSlotKey] = useState(() => (
     PACKAGE_SLOTS.some((slot) => slot.key === draft.activeSlotKey) ? draft.activeSlotKey : PACKAGE_SLOTS[0].key
@@ -356,7 +379,9 @@ function SchoolLabelsPreviewPage() {
   useEffect(() => {
     try {
       localStorage.setItem(DRAFT_KEY, JSON.stringify({
-        version: 2,
+        version: 3,
+        tierTotal,
+        distribution,
         selections,
         activeSlotKey,
         studentName,
@@ -368,11 +393,11 @@ function SchoolLabelsPreviewPage() {
     } catch (error) {
       // Storage can be unavailable in private browsing; editing still works for this session.
     }
-  }, [selections, activeSlotKey, studentName, studentClass, layoutMode, groupLayouts, lineLayouts]);
+  }, [tierTotal, distribution, selections, activeSlotKey, studentName, studentClass, layoutMode, groupLayouts, lineLayouts]);
 
-  const composition = useMemo(() => schoolLabelPackageComposition(language), [language]);
+  const labelTypes = useMemo(() => schoolLabelPackageTypes(language), [language]);
   const activeSlot = PACKAGE_SLOTS.find((slot) => slot.key === activeSlotKey) || PACKAGE_SLOTS[0];
-  const activeComposition = composition.find((slot) => slot.key === activeSlot.key);
+  const activeTypeInfo = labelTypes.find((slot) => slot.key === activeSlot.key);
   const selectedDesigns = useMemo(() => Object.fromEntries(
     PACKAGE_SLOTS.map((slot) => [slot.key, designById(selections[slot.key]) || firstDesignForSlot(slot)]),
   ), [selections]);
@@ -437,18 +462,24 @@ function SchoolLabelsPreviewPage() {
     })];
   })), [layoutsForDesign, layoutMode, selectedDesigns, studentClass, studentName, textLinesForSlot]);
 
-  const packageProduct = products.find((product) => String(product.id) === String(SCHOOL_LABEL_PACKAGE_CONFIG.productId))
-    || SCHOOL_LABEL_PACKAGE_PRODUCT;
+  const tier = schoolLabelPackageTierByTotal(tierTotal) || SCHOOL_LABEL_PACKAGE_TIERS[0];
+  const distributionCheck = validateSchoolLabelDistribution(tier, distribution);
+  const packageProduct = products.find((product) => String(product.id) === String(tier.productId))
+    || getSchoolLabelPackageProduct(tier);
   const unitPrice = getProductUnitPrice(packageProduct);
   const customizationPayload = useMemo(() => buildSchoolLabelPackageCustomization({
     config: SCHOOL_LABEL_PACKAGE_CONFIG,
-    totalLabels: SCHOOL_LABEL_PACKAGE_TOTAL,
+    tier,
+    distribution,
     price: unitPrice,
     selections: selectedDesigns,
     studentName,
     studentClass,
     slotCustomizations,
-  }), [selectedDesigns, slotCustomizations, studentClass, studentName, unitPrice]);
+  }), [distribution, selectedDesigns, slotCustomizations, studentClass, studentName, tier, unitPrice]);
+  const missingDesign = PACKAGE_SLOTS.some((slot) => distribution[slot.key] > 0 && !selectedDesigns[slot.key]?.id);
+  const canAddToCart = distributionCheck.valid && !missingDesign
+    && Boolean(studentName.trim()) && Boolean(studentClass.trim());
   const customizationSignature = JSON.stringify(customizationPayload);
   const isAdded = addedSignature === customizationSignature;
 
@@ -456,7 +487,9 @@ function SchoolLabelsPreviewPage() {
   const activeLayouts = layoutsForDesign(activeDesign, activeTextLines);
   const activeAreaWidth = areaNumber(activeDesign.area, 'width', 60);
   const activeAreaHeight = areaNumber(activeDesign.area, 'height', 60);
-  const hasOverflow = Object.values(overflowByKey).some(Boolean);
+  const hasOverflow = PACKAGE_SLOTS
+    .filter((slot) => distribution[slot.key] > 0)
+    .some((slot) => Object.entries(overflowByKey).some(([key, overflow]) => overflow && key.startsWith(`${slot.key}:`)));
 
   function chooseSlot(slotKey) {
     setActiveSlotKey(slotKey);
@@ -527,7 +560,22 @@ function SchoolLabelsPreviewPage() {
     }));
   }
 
+  function changeDistribution(slotKey, nextValue) {
+    const value = Math.floor(Number(nextValue));
+    setDistribution((current) => ({
+      ...current,
+      [slotKey]: Number.isFinite(value) ? clamp(value, 0, tier.total) : 0,
+    }));
+    setFormError('');
+  }
+
   function handleAddToCart() {
+    if (!distributionCheck.valid) {
+      setFormError(distributionCheck.remaining > 0
+        ? localizedCopy(language, `Distribute the remaining ${distributionCheck.remaining} labels across the types first.`, `وزّع الـ${distributionCheck.remaining} ليبل الباقيين على الأنواع الأول.`)
+        : localizedCopy(language, `You distributed ${-distributionCheck.remaining} labels over the package total. Reduce a type first.`, `انت موزّع ${-distributionCheck.remaining} ليبل زيادة عن إجمالي الباكدج؛ قلّل نوع الأول.`));
+      return;
+    }
     if (!studentName.trim()) {
       setFormError(localizedCopy(language, 'Enter the student name before adding the package to the cart.', 'اكتب اسم الطالب قبل إضافة الباكدج للسلة.'));
       studentNameRef.current?.focus();
@@ -555,12 +603,71 @@ function SchoolLabelsPreviewPage() {
           <h1>{localizedCopy(language, 'School name labels', 'ليبلات مدرسية بالاسم')}</h1>
           <p>{schoolLabelPackageDescription(language)}</p>
           <p className="school-labels-package-price">
-            {SCHOOL_LABEL_PACKAGE_TOTAL} {localizedCopy(language, 'labels', 'ليبل')} · {formatPrice(unitPrice)} {localizedCopy(language, 'EGP', 'جنيه')}
+            {tier.total} {localizedCopy(language, 'labels', 'ليبل')} · {formatPrice(unitPrice)} {localizedCopy(language, 'EGP', 'جنيه')}
           </p>
         </header>
 
-        <section className="school-labels-slot-tabs" aria-label={localizedCopy(language, 'Package contents', 'محتويات الباكدج')}>
-          {composition.map((slot) => {
+        <section className="school-labels-tier-picker" aria-label={localizedCopy(language, 'Package size', 'حجم الباكدج')}>
+          <h2>{localizedCopy(language, '1. Choose the package size', '١. اختار حجم الباكدج')}</h2>
+          <div className="school-labels-tier-options" role="group" aria-label={localizedCopy(language, 'Package size', 'حجم الباكدج')}>
+            {SCHOOL_LABEL_PACKAGE_TIERS.map((option) => (
+              <button
+                type="button"
+                key={option.productId}
+                className={`school-labels-tier-option${option.total === tier.total ? ' is-active' : ''}`}
+                aria-pressed={option.total === tier.total}
+                onClick={() => { setTierTotal(Number(option.total)); setFormError(''); }}
+              >
+                <strong>{option.total} {localizedCopy(language, 'labels', 'ليبل')}</strong>
+                <span>{formatPrice(option.price)} {localizedCopy(language, 'EGP', 'جنيه')}</span>
+              </button>
+            ))}
+          </div>
+          <h2>{localizedCopy(language, '2. Distribute them across the types', '٢. وزّعهم على الأنواع براحتك')}</h2>
+          <p className="school-labels-distribution-status" role="status">
+            {distributionCheck.remaining > 0
+              ? localizedCopy(language, `Distributed ${distributionCheck.distributed} of ${tier.total} — ${distributionCheck.remaining} left to distribute.`, `وزّعت ${distributionCheck.distributed} من ${tier.total} — باقي ${distributionCheck.remaining} ليبل توزّعهم.`)
+              : distributionCheck.remaining < 0
+                ? localizedCopy(language, `${-distributionCheck.remaining} over the package total — reduce a type.`, `زيادة ${-distributionCheck.remaining} ليبل عن إجمالي الباكدج — قلّل نوع.`)
+                : localizedCopy(language, `All ${tier.total} labels are distributed.`, `تمام، الـ${tier.total} ليبل اتوزّعوا كلهم.`)}
+          </p>
+          <div className="school-labels-distribution-grid">
+            {labelTypes.map((slot) => (
+              <div key={slot.key} className="school-labels-distribution-row">
+                <span className="school-labels-distribution-copy">
+                  <strong>{slot.title}</strong>
+                  <small>{slot.sizeLabel}</small>
+                </span>
+                <span className="school-labels-stepper">
+                  <button
+                    type="button"
+                    aria-label={localizedCopy(language, `Decrease ${slot.titleEn}`, `قلّل ${slot.titleAr}`)}
+                    disabled={distribution[slot.key] <= 0}
+                    onClick={() => changeDistribution(slot.key, distribution[slot.key] - 1)}
+                  >−</button>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min="0"
+                    max={tier.total}
+                    value={distribution[slot.key]}
+                    aria-label={localizedCopy(language, `${slot.titleEn} count`, `عدد ${slot.titleAr}`)}
+                    onChange={(event) => changeDistribution(slot.key, event.target.value)}
+                  />
+                  <button
+                    type="button"
+                    aria-label={localizedCopy(language, `Increase ${slot.titleEn}`, `زوّد ${slot.titleAr}`)}
+                    disabled={distributionCheck.remaining <= 0}
+                    onClick={() => changeDistribution(slot.key, distribution[slot.key] + 1)}
+                  >+</button>
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="school-labels-slot-tabs" aria-label={localizedCopy(language, 'Label types', 'أنواع الليبلات')}>
+          {labelTypes.map((slot) => {
             const design = selectedDesigns[slot.key];
             return (
               <button
@@ -572,7 +679,7 @@ function SchoolLabelsPreviewPage() {
               >
                 <span className="school-labels-slot-thumb"><img src={design.image} alt="" loading="lazy" /></span>
                 <span className="school-labels-slot-copy">
-                  <strong>{slot.quantity} × {slot.title}</strong>
+                  <strong>{distribution[slot.key]} × {slot.title}</strong>
                   <small>{slot.sizeLabel} · {localizedCopy(language, design.title_en, design.title_ar)}</small>
                 </span>
               </button>
@@ -585,7 +692,7 @@ function SchoolLabelsPreviewPage() {
             <div className="school-labels-section-heading">
               <div>
                 <h2>{localizedCopy(language, 'Choose a design', 'اختار الشكل')}</h2>
-                <p>{activeComposition.quantity} × {activeComposition.title} · {activeComposition.sizeLabel}</p>
+                <p>{distribution[activeSlot.key]} × {activeTypeInfo.title} · {activeTypeInfo.sizeLabel}</p>
               </div>
               <span>{localizedCopy(language, `${designsInActiveSlot.length} designs`, `${designsInActiveSlot.length} أشكال`)}</span>
             </div>
@@ -633,7 +740,7 @@ function SchoolLabelsPreviewPage() {
             </div>
 
             <div className="school-labels-package-previews">
-              {composition.map((slot) => {
+              {labelTypes.map((slot) => {
                 const design = selectedDesigns[slot.key];
                 const textLines = textLinesForSlot(slot);
                 const layouts = layoutsForDesign(design, textLines);
@@ -641,12 +748,12 @@ function SchoolLabelsPreviewPage() {
                   <button
                     type="button"
                     key={slot.key}
-                    className={`school-labels-package-preview school-labels-package-preview--${slot.key}${activeSlotKey === slot.key ? ' is-active' : ''}`}
+                    className={`school-labels-package-preview school-labels-package-preview--${slot.key}${activeSlotKey === slot.key ? ' is-active' : ''}${distribution[slot.key] === 0 ? ' is-zero' : ''}`}
                     aria-pressed={activeSlotKey === slot.key}
                     onClick={() => chooseSlot(slot.key)}
                   >
                     <span className="school-labels-package-preview-label">
-                      {slot.quantity} × {slot.shortTitle} · {slot.sizeLabel}
+                      {distribution[slot.key]} × {slot.shortTitle} · {slot.sizeLabel}
                     </span>
                     <LabelPreview
                       design={design}
@@ -699,7 +806,7 @@ function SchoolLabelsPreviewPage() {
             <section className="school-label-layout-editor" aria-label={localizedCopy(language, 'Font size and position', 'حجم الخط ومكانه')}>
               <div className="school-label-layout-heading">
                 <div>
-                  <h3>{localizedCopy(language, 'Text size & position', 'حجم الكتابة ومكانها')} — {activeComposition.shortTitle}</h3>
+                  <h3>{localizedCopy(language, 'Text size & position', 'حجم الكتابة ومكانها')} — {activeTypeInfo.shortTitle}</h3>
                   <p>{localizedCopy(language, 'These controls apply to the selected label type.', 'الضبط ده يخص نوع الليبل المختار حاليًا.')}</p>
                 </div>
               </div>
@@ -752,17 +859,27 @@ function SchoolLabelsPreviewPage() {
 
         <section className="school-labels-order-summary" aria-label={localizedCopy(language, 'Package summary', 'ملخص الباكدج')}>
           <div className="school-labels-order-copy">
-            <strong>{localizedCopy(language, `Mixed package — ${SCHOOL_LABEL_PACKAGE_TOTAL} labels`, `باكدج مختلطة — ${SCHOOL_LABEL_PACKAGE_TOTAL} ليبل`)}</strong>
+            <strong>{localizedCopy(language, `Mixed package — ${tier.total} labels`, `باكدج مختلطة — ${tier.total} ليبل`)}</strong>
             <ul>
-              {composition.map((slot) => (
+              {labelTypes.filter((slot) => distribution[slot.key] > 0).map((slot) => (
                 <li key={slot.key}>
-                  {slot.quantity} × {slot.title} ({slot.sizeLabel}) — {localizedCopy(language, selectedDesigns[slot.key].title_en, selectedDesigns[slot.key].title_ar)}
+                  {distribution[slot.key]} × {slot.title} ({slot.sizeLabel}) — {localizedCopy(language, selectedDesigns[slot.key].title_en, selectedDesigns[slot.key].title_ar)}
                 </li>
               ))}
+              {distributionCheck.distributed === 0 && (
+                <li>{localizedCopy(language, 'Distribute the labels across the types above.', 'وزّع الليبلات على الأنواع من فوق.')}</li>
+              )}
             </ul>
             <span className="school-labels-order-price">
               {localizedCopy(language, 'Package price:', 'سعر الباكدج:')} {formatPrice(unitPrice)} {localizedCopy(language, 'EGP', 'جنيه')}
             </span>
+            {!canAddToCart && (
+              <span className="school-labels-add-hint">
+                {!distributionCheck.valid
+                  ? localizedCopy(language, `Distribute all ${tier.total} labels across the types to continue.`, `وزّع الـ${tier.total} ليبل كلهم على الأنواع عشان تكمل.`)
+                  : localizedCopy(language, 'Enter the student name and class to continue.', 'اكتب اسم الطالب والفصل عشان تكمل.')}
+              </span>
+            )}
             {formError && <span className="school-labels-form-error" role="alert">{formError}</span>}
             {isAdded && (
               <span className="school-labels-added" role="status">
@@ -771,7 +888,7 @@ function SchoolLabelsPreviewPage() {
               </span>
             )}
           </div>
-          <Button type="button" className="school-labels-add-cta" onClick={handleAddToCart}>
+          <Button type="button" className="school-labels-add-cta" onClick={handleAddToCart} disabled={!canAddToCart}>
             <FaCartPlus aria-hidden="true" /> {localizedCopy(language, 'Add package to cart', 'أضف الباكدج للسلة')} — {formatPrice(unitPrice)} {localizedCopy(language, 'EGP', 'جنيه')}
           </Button>
         </section>
